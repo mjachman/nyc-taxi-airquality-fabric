@@ -1,0 +1,8 @@
+pyodbc
+azure-identity
+requests
+python-dotenv
+pandas
+great-expectations>=1.0
+discord.py
+influxdb-client

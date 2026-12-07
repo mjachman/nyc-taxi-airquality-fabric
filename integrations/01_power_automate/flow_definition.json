@@ -1,0 +1,214 @@
+{
+  "name": "eb6443c6-e3fd-4e95-b3be-7dc047b3e8b4",
+  "id": "/providers/Microsoft.Flow/flows/eb6443c6-e3fd-4e95-b3be-7dc047b3e8b4",
+  "type": "Microsoft.Flow/flows",
+  "properties": {
+    "apiId": "/providers/Microsoft.PowerApps/apis/shared_logicflows",
+    "displayName": "Fabric Taxi JSON Report",
+    "definition": {
+      "metadata": {
+        "workflowEntityId": null,
+        "processAdvisorMetadata": null,
+        "flowChargedByPaygo": null,
+        "flowclientsuspensionreason": "None",
+        "flowclientsuspensiontime": null,
+        "flowclientsuspensionreasondetails": null,
+        "creator": {
+          "id": "<USER_ID>",
+          "type": "User",
+          "tenantId": "<TENANT_ID>"
+        },
+        "provisioningMethod": "FromDefinition",
+        "failureAlertSubscription": true,
+        "clientLastModifiedTime": "2026-12-07T16:11:14.3638147Z",
+        "lastModifiedBy": "<USER_ID>",
+        "connectionKeySavedTimeKey": "2026-12-07T16:11:14.3638147Z",
+        "creationSource": "Portal",
+        "modifiedSources": "Portal"
+      },
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "When_a_file_is_created": {
+          "recurrence": {
+            "frequency": "Minute",
+            "interval": 1
+          },
+          "evaluatedRecurrence": {
+            "frequency": "Minute",
+            "interval": 1
+          },
+          "metadata": {
+            "id:cRpV62DwdVAAAAAAAAAAYA": "/aplikacje",
+            "id:cRpV62DwdVAAAAAAAAAAYg": "/aplikacje/fabric_integration"
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "folderId": "id:cRpV62DwdVAAAAAAAAAAYg"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_dropbox",
+              "connectionName": "shared_dropbox",
+              "operationId": "OnNewFile"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "actions": {
+        "Parse_JSON": {
+          "runAfter": {},
+          "type": "ParseJson",
+          "inputs": {
+            "content": "@{json(base64ToString(triggerBody()?['$content']))}",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "report_date": {
+                  "type": "string"
+                },
+                "period": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "row_count": {
+                  "type": "integer"
+                },
+                "rows": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "trip_date": {
+                        "type": "string"
+                      },
+                      "total_trips": {
+                        "type": "integer"
+                      },
+                      "total_distance_mi": {
+                        "type": "string"
+                      },
+                      "total_revenue_usd": {
+                        "type": "string"
+                      },
+                      "total_revenue_eur": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Create_HTML_table": {
+          "runAfter": {
+            "Parse_JSON": [
+              "Succeeded"
+            ]
+          },
+          "type": "Table",
+          "inputs": {
+            "from": "@take(body('Parse_JSON')?['rows'],5)",
+            "format": "HTML"
+          }
+        },
+        "Compose": {
+          "runAfter": {
+            "Create_HTML_table": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@{replace(replace(replace(body('Create_HTML_table'), '<table>', '<table style=\"border-collapse:collapse;width:100%;font-family:Segoe UI,Arial,sans-serif;font-size:13px;\">'), '<th>', '<th style=\"background-color:#f0f4f8;color:#1f4e79;padding:8px 10px;border:1px solid #d0d7de;text-align:left;\">'), '<td>', '<td style=\"padding:7px 10px;border:1px solid #d0d7de;color:#1f2328;\">')}"
+        },
+        "Send_Email": {
+          "runAfter": {
+            "Compose": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "emailMessage/From": "<RECIPIENT_EMAIL>",
+              "emailMessage/To": "<RECIPIENT_EMAIL>",
+              "emailMessage/Subject": "NYC Taxi Gold Report - @{body('Parse_JSON')?['report_date']}",
+              "emailMessage/Body": "<div style=\"font-family:Segoe UI,Arial,sans-serif;background-color:#f4f6f8;padding:16px;\"><div style=\"max-width:680px;background-color:#ffffff;border:1px solid #d0d7de;\"><div style=\"background-color:#1f4e79;color:#ffffff;padding:14px 18px;\"><div style=\"font-size:16px;font-weight:bold;\">NYC Taxi Gold Report</div><div style=\"font-size:12px;color:#d8e6f3;margin-top:2px;\">Source: warehouse_gold.dbo.FactTaxiDaily</div></div><div style=\"padding:14px 18px;font-size:13px;color:#1f2328;\"><div style=\"margin-bottom:12px;color:#4b5563;\">Report date: <strong>@{body('Parse_JSON')?['report_date']}</strong> | Period: <strong>@{body('Parse_JSON')?['period']}</strong> | Rows: <strong>@{body('Parse_JSON')?['row_count']}</strong></div>@{outputs('Compose')}<div style=\"margin-top:12px;font-size:12px;color:#6b7280;\">Showing top 5 of @{body('Parse_JSON')?['row_count']} total rows (uploaded via Dropbox trigger).</div></div></div></div>"
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_smtp",
+              "connectionName": "shared_smtp-2",
+              "operationId": "SendEmailV3"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Execute_Webhook": {
+          "runAfter": {
+            "Send_Email": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "webhook.id": "<DISCORD_WEBHOOK_ID>",
+              "webhook.token": "<DISCORD_WEBHOOK_TOKEN>",
+              "content-type": "application/json",
+              "body/content": "New NYC Taxi Gold Report uploaded to Dropbox! Email sent to <RECIPIENT_EMAIL>."
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_discordip",
+              "connectionName": "shared_discordip",
+              "operationId": "ExecuteWebhook"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "connectionReferences": {
+      "shared_dropbox": {
+        "connectionName": "shared-dropbox-a22235cd-5b05-4c62-bfc6-802c637effb4",
+        "source": "Embedded",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_dropbox",
+        "tier": "NotSpecified",
+        "apiName": "dropbox",
+        "isProcessSimpleApiReferenceConversionAlreadyDone": false
+      },
+      "shared_smtp-2": {
+        "connectionName": "shared-smtp-ac1ab4af-b452-4f7f-bb45-3207811eac93",
+        "source": "Embedded",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_smtp",
+        "tier": "NotSpecified",
+        "apiName": "smtp",
+        "isProcessSimpleApiReferenceConversionAlreadyDone": false
+      },
+      "shared_discordip": {
+        "connectionName": "shared-discordip-38c0db5a-bfc3-414c-8e63-ceb6193877ec",
+        "source": "Embedded",
+        "id": "/providers/Microsoft.PowerApps/apis/shared_discordip",
+        "tier": "NotSpecified",
+        "apiName": "discordip",
+        "isProcessSimpleApiReferenceConversionAlreadyDone": false
+      }
+    },
+    "flowFailureAlertSubscribed": false,
+    "isManaged": false
+  }
+}
